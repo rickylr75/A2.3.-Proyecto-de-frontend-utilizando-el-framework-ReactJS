@@ -5,6 +5,8 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
+import { GenerosPage } from './pages/GenerosPage';
+import { PeliculasPage } from './pages/PeliculasPage';
 
 export function App() {
   return (
@@ -23,9 +25,9 @@ export function App() {
               }
             >
               <Route index element={<div><h2>🏠 Diario Reciente</h2><p style={{ color: '#9ab', marginTop: '8px' }}>Bienvenido a tu registro cinematográfico.</p></div>} />
-              <Route path="peliculas" element={<div><h2>🎞️ Mis Películas</h2><p style={{ color: '#9ab', marginTop: '8px' }}>Aquí irá el CRUD completo de películas y reseñas.</p></div>} />
-              <Route path="generos" element={<div><h2>🏷️ Géneros</h2><p style={{ color: '#9ab', marginTop: '8px' }}>Aquí irá el CRUD completo de géneros.</p></div>} />
+              <Route path="peliculas" element={<PeliculasPage />} />
               <Route path="perfil" element={<div><h2>👤 Mi Perfil</h2><p style={{ color: '#9ab', marginTop: '8px' }}>Datos del usuario autenticado.</p></div>} />
+              <Route path="generos" element={<GenerosPage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />
