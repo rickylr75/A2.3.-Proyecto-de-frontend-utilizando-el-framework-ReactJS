@@ -170,7 +170,7 @@ export const HomePage: React.FC = () => {
     return (
         <div>
             <Header>
-                <h2>🏠 Bienvenido de nuevo, {user?.nombre || 'Cinéfilo'}</h2>
+                <h2> Bienvenido de nuevo, {user?.nombre || 'Cinéfilo'}</h2>
                 <p>Aquí tienes el resumen de tu actividad cinematográfica en CineBob.</p>
             </Header>
 
@@ -194,7 +194,7 @@ export const HomePage: React.FC = () => {
             </StatsGrid>
 
             <SectionHeader>
-                <h3>🕒 Últimas películas añadidas al diario</h3>
+                <h3> Últimas películas añadidas al diario</h3>
                 <Link to="/peliculas">Ver todas →</Link>
             </SectionHeader>
 
