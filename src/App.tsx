@@ -5,8 +5,10 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
-import { GenerosPage } from './pages/GenerosPage';
+import { HomePage } from './pages/HomePage';
 import { PeliculasPage } from './pages/PeliculasPage';
+import { GenerosPage } from './pages/GenerosPage';
+import { PerfilPage } from './pages/PerfilPage';
 
 export function App() {
   return (
@@ -24,10 +26,10 @@ export function App() {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<div><h2>🏠 Diario Reciente</h2><p style={{ color: '#9ab', marginTop: '8px' }}>Bienvenido a tu registro cinematográfico.</p></div>} />
+              <Route index element={<HomePage />} />
               <Route path="peliculas" element={<PeliculasPage />} />
-              <Route path="perfil" element={<div><h2>👤 Mi Perfil</h2><p style={{ color: '#9ab', marginTop: '8px' }}>Datos del usuario autenticado.</p></div>} />
               <Route path="generos" element={<GenerosPage />} />
+              <Route path="perfil" element={<PerfilPage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />
