@@ -1,6 +1,6 @@
 import type { Theme } from '@emotion/react';
 
-export const theme = {
+export const theme: Theme = {
     colors: {
         background: '#09090b',
         surface: '#111114',

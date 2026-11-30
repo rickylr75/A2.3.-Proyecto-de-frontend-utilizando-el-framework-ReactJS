@@ -1,26 +1,20 @@
 import { apiFetch } from './api';
-import type { User } from '../types';
+import type { AuthResponse, LoginCredentials, User } from '../types';
 
-export interface LoginCredentials {
-    email: string;
-    password: string;
-}
-
-export interface LoginResponse {
-    token: string;
-    user: User;
-}
+export type { AuthResponse, LoginCredentials };
 
 export const authService = {
-    login: (credentials: LoginCredentials) =>
-        apiFetch<LoginResponse>('/auth/login', {
+    login: (credentials: LoginCredentials, signal?: AbortSignal) =>
+        apiFetch<AuthResponse>('/auth/login', {
             method: 'POST',
             body: JSON.stringify(credentials),
+            signal,
         }),
 
-    getProfile: (token: string) =>
+    getProfile: (token: string, signal?: AbortSignal) =>
         apiFetch<User>('/auth/profile', {
             method: 'GET',
             token,
+            signal,
         }),
 };

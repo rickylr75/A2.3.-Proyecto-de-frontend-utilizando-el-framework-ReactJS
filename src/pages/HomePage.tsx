@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useGet } from '../hooks/useGet';
 import { peliculasService } from '../services/peliculasService';
 import { generosService } from '../services/generosService';
 import type { Pelicula, Genero } from '../types';
@@ -47,27 +47,37 @@ const GENEROS_EJEMPLO: Genero[] = [
 
 export function HomePage() {
     const { user, token } = useAuth();
-    const esDemo = token === 'demo-token-123';
 
-    const [peliculas, setPeliculas] = useState<Pelicula[]>([]);
-    const [generos, setGeneros] = useState<Genero[]>([]);
-
-    useEffect(() => {
-        if (!token) return;
-
-        if (esDemo) {
-            setPeliculas(PELICULAS_EJEMPLO);
-            setGeneros(GENEROS_EJEMPLO);
-            return;
+    const {
+        data: peliculas,
+        loading: loadingPeliculas,
+        error: errorPeliculas,
+    } = useGet<Pelicula[]>(
+        (authToken, signal) => peliculasService.getAll(authToken, undefined, signal),
+        [],
+        {
+            enabled: Boolean(token),
+            initialData: [],
+            demoData: PELICULAS_EJEMPLO,
         }
+    );
 
-        Promise.all([peliculasService.getAll(token), generosService.getAll(token)])
-            .then(([listaPeliculas, listaGeneros]) => {
-                setPeliculas(listaPeliculas);
-                setGeneros(listaGeneros);
-            })
-            .catch(() => { });
-    }, [token, esDemo]);
+    const {
+        data: generos,
+        loading: loadingGeneros,
+        error: errorGeneros,
+    } = useGet<Genero[]>(
+        (authToken) => generosService.getAll(authToken),
+        [],
+        {
+            enabled: Boolean(token),
+            initialData: [],
+            demoData: GENEROS_EJEMPLO,
+        }
+    );
+
+    const loading = loadingPeliculas || loadingGeneros;
+    const error = errorPeliculas || errorGeneros;
 
     const media =
         peliculas.length > 0
@@ -84,6 +94,12 @@ export function HomePage() {
                     <p className="cb-subtitulo">Hola, {user?.nombre || 'Usuario'}. Resumen de tu registro.</p>
                 </div>
             </div>
+
+            {error && (
+                <div className="cb-panel" style={{ marginBottom: '16px', color: 'var(--error, #ef4444)' }}>
+                    {error}
+                </div>
+            )}
 
             <div className="cb-form-grid" style={{ marginBottom: '24px' }}>
                 <div className="cb-panel" style={{ marginBottom: 0 }}>
@@ -129,25 +145,39 @@ export function HomePage() {
                 </Link>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {peliculas.slice(0, 4).map((peli) => (
-                    <div key={peli.id} className="cb-panel" style={{ marginBottom: 0, padding: '14px 16px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                            <div>
-                                <strong>{peli.titulo}</strong>{' '}
-                                <span className="cb-ficha-meta">
-                                    ({peli.anio}) - {peli.director}
-                                </span>
-                                {peli.resena && <p className="cb-critica">{peli.resena}</p>}
-                            </div>
-                            <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                                <div className="cb-nota">{'★'.repeat(peli.puntuacion)}</div>
-                                <div className="cb-ficha-meta">{peli.fechaVista}</div>
+            {loading ? (
+                <p className="cb-ficha-meta">Cargando resumen...</p>
+            ) : peliculas.length === 0 ? (
+                <div className="cb-panel" style={{ marginBottom: 0 }}>
+                    <p className="cb-ficha-meta" style={{ margin: 0 }}>
+                        Todavía no has registrado películas.{' '}
+                        <Link to="/peliculas" style={{ color: 'var(--ambar)' }}>
+                            Añade la primera
+                        </Link>
+                        .
+                    </p>
+                </div>
+            ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {peliculas.slice(0, 4).map((peli) => (
+                        <div key={peli.id} className="cb-panel" style={{ marginBottom: 0, padding: '14px 16px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
+                                <div>
+                                    <strong>{peli.titulo}</strong>{' '}
+                                    <span className="cb-ficha-meta">
+                                        ({peli.anio}) - {peli.director}
+                                    </span>
+                                    {peli.resena && <p className="cb-critica">{peli.resena}</p>}
+                                </div>
+                                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                                    <div className="cb-nota">{'★'.repeat(peli.puntuacion)}</div>
+                                    <div className="cb-ficha-meta">{peli.fechaVista}</div>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                ))}
-            </div>
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

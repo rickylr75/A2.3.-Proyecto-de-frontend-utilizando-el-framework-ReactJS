@@ -4,14 +4,19 @@ declare module '@emotion/react' {
     export interface Theme {
         colors: {
             primary: string;
-            secondary: string;
+            primaryHover?: string;
+            primarySoft?: string;
+            secondary?: string;
             background: string;
             surface: string;
+            surfaceElevated?: string;
             text: string;
             textSecondary: string;
+            textMuted?: string;
             error: string;
             success: string;
             border: string;
+            borderStrong?: string;
         };
         spacing: {
             xs: string;
@@ -24,6 +29,10 @@ declare module '@emotion/react' {
             sm: string;
             md: string;
             lg: string;
+        };
+        fonts: {
+            body: string;
+            heading: string;
         };
     }
 }

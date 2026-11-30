@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { ThemeProvider } from '@emotion/react';
 import { theme } from './styles/theme';
 import { AuthProvider } from './context/AuthContext';
@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { PeliculasPage } from './pages/PeliculasPage';
 import { GenerosPage } from './pages/GenerosPage';
 import { PerfilPage } from './pages/PerfilPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 export function App() {
   return (
@@ -32,7 +33,7 @@ export function App() {
               <Route path="perfil" element={<PerfilPage />} />
             </Route>
 
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Router>
       </AuthProvider>

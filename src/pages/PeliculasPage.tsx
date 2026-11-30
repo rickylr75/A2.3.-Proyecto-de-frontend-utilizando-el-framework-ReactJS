@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import styled from '@emotion/styled';
 import { useAuth } from '../hooks/useAuth';
+import { useGet } from '../hooks/useGet';
+import { usePrivateMutation } from '../hooks/usePrivateMutation';
 import { peliculasService } from '../services/peliculasService';
 import { generosService } from '../services/generosService';
 import type { Pelicula, PeliculaInput, Genero } from '../types';
+
+const DEBOUNCE_MS = 400;
 
 const TopBar = styled.div`
   display: flex;
@@ -11,7 +15,7 @@ const TopBar = styled.div`
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  margin-bottom: ${({ theme }) => theme.spacing.md};
 `;
 
 const Title = styled.h2`
@@ -24,6 +28,21 @@ const Controls = styled.div`
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
+`;
+
+const SearchInput = styled.input`
+  background-color: ${({ theme }) => theme.colors.surface};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: ${({ theme }) => theme.borderRadius.sm};
+  padding: 9px 12px;
+  color: ${({ theme }) => theme.colors.text};
+  font-size: 0.9rem;
+  min-width: 210px;
+
+  &:focus {
+    outline: none;
+    border-color: ${({ theme }) => theme.colors.primary};
+  }
 `;
 
 const Select = styled.select`
@@ -42,7 +61,7 @@ const Select = styled.select`
 
 const PrimaryButton = styled.button`
   background-color: ${({ theme }) => theme.colors.primary};
-  color: #14181c;
+  color: ${({ theme }) => theme.colors.background};
   font-weight: 700;
   border: none;
   border-radius: ${({ theme }) => theme.borderRadius.sm};
@@ -50,8 +69,13 @@ const PrimaryButton = styled.button`
   font-size: 0.9rem;
   cursor: pointer;
 
-  &:hover {
-    opacity: 0.9;
+  &:hover:not(:disabled) {
+    opacity: 0.92;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 `;
 
@@ -64,10 +88,26 @@ const SecondaryButton = styled.button`
   font-size: 0.9rem;
   cursor: pointer;
 
-  &:hover {
+  &:hover:not(:disabled) {
     color: ${({ theme }) => theme.colors.text};
     border-color: ${({ theme }) => theme.colors.textSecondary};
   }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
+const SummaryBar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: ${({ theme }) => theme.spacing.lg};
+  font-size: 0.88rem;
+  color: ${({ theme }) => theme.colors.textSecondary};
 `;
 
 const FormCard = styled.div`
@@ -141,7 +181,7 @@ const StarBtn = styled.button<{ active: boolean }>`
   border: none;
   font-size: 1.5rem;
   cursor: pointer;
-  color: ${({ active, theme }) => (active ? theme.colors.primary : '#3a4452')};
+  color: ${({ active, theme }) => (active ? theme.colors.primary : theme.colors.border)};
   transition: transform 0.1s;
 
   &:hover {
@@ -219,7 +259,7 @@ const MetaText = styled.p`
 
 const GenreBadge = styled.span`
   align-self: flex-start;
-  background-color: rgba(0, 224, 84, 0.12);
+  background-color: ${({ theme }) => theme.colors.primary}22;
   color: ${({ theme }) => theme.colors.primary};
   font-size: 0.75rem;
   font-weight: 600;
@@ -238,7 +278,7 @@ const StarsDisplay = styled.div`
 const ReviewBox = styled.p`
   padding: 0 ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.md};
   font-size: 0.9rem;
-  color: #cbd5e1;
+  color: ${({ theme }) => theme.colors.textSecondary};
   line-height: 1.45;
   flex: 1;
   font-style: italic;
@@ -250,7 +290,7 @@ const CardFooter = styled.div`
   align-items: center;
   padding: 10px ${({ theme }) => theme.spacing.md};
   border-top: 1px solid ${({ theme }) => theme.colors.border};
-  background-color: rgba(0, 0, 0, 0.15);
+  background-color: ${({ theme }) => theme.colors.background};
 `;
 
 const DateTag = styled.span`
@@ -260,18 +300,35 @@ const DateTag = styled.span`
 
 const SmallButton = styled.button<{ variant?: 'danger' }>`
   background: transparent;
-  border: 1px solid ${({ theme, variant }) => (variant === 'danger' ? theme.colors.error : theme.colors.border)};
-  color: ${({ theme, variant }) => (variant === 'danger' ? theme.colors.error : theme.colors.textSecondary)};
+  border: 1px solid
+    ${({ theme, variant }) => (variant === 'danger' ? theme.colors.error : theme.colors.border)};
+  color: ${({ theme, variant }) =>
+        variant === 'danger' ? theme.colors.error : theme.colors.textSecondary};
   padding: 4px 10px;
   border-radius: ${({ theme }) => theme.borderRadius.sm};
   font-size: 0.78rem;
   cursor: pointer;
 
-  &:hover {
-    background-color: ${({ variant }) =>
-        variant === 'danger' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(255, 255, 255, 0.05)'};
+  &:hover:not(:disabled) {
+    background-color: ${({ theme, variant }) =>
+        variant === 'danger' ? `${theme.colors.error}20` : `${theme.colors.border}55`};
     color: ${({ theme, variant }) => (variant === 'danger' ? theme.colors.error : theme.colors.text)};
   }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
+const ErrorBanner = styled.div`
+  background-color: ${({ theme }) => theme.colors.error}22;
+  border: 1px solid ${({ theme }) => theme.colors.error};
+  color: ${({ theme }) => theme.colors.error};
+  padding: 12px 14px;
+  border-radius: ${({ theme }) => theme.borderRadius.sm};
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+  font-size: 0.9rem;
 `;
 
 const DEMO_GENEROS: Genero[] = [
@@ -317,21 +374,33 @@ const DEMO_PELICULAS: Pelicula[] = [
     },
 ];
 
+function filtrarPeliculasDemo(lista: Pelicula[], termino: string, genero: string): Pelicula[] {
+    const q = termino.trim().toLowerCase();
+    return lista.filter((p) => {
+        const coincideGenero = genero === 'todos' || String(p.generoId) === genero;
+        const coincideTexto =
+            !q ||
+            p.titulo.toLowerCase().includes(q) ||
+            p.director.toLowerCase().includes(q);
+        return coincideGenero && coincideTexto;
+    });
+}
+
 export const PeliculasPage: React.FC = () => {
     const { token } = useAuth();
     const isDemo = token === 'demo-token-123';
 
-    const [peliculas, setPeliculas] = useState<Pelicula[]>([]);
-    const [generos, setGeneros] = useState<Genero[]>([]);
+    const [busquedaInput, setBusquedaInput] = useState<string>('');
+    const [terminoBusqueda, setTerminoBusqueda] = useState<string>('');
     const [filtroGenero, setFiltroGenero] = useState<string>('todos');
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const [totalPeliculas, setTotalPeliculas] = useState<number>(0);
 
-    // Control del formulario desplegable
+    const [avisoPoster, setAvisoPoster] = useState('');
+    const [buscandoPoster, setBuscandoPoster] = useState(false);
+
     const [showForm, setShowForm] = useState(false);
     const [editingId, setEditingId] = useState<string | number | null>(null);
 
-    // Campos del formulario
     const [titulo, setTitulo] = useState('');
     const [director, setDirector] = useState('');
     const [anio, setAnio] = useState<number>(new Date().getFullYear());
@@ -341,39 +410,65 @@ export const PeliculasPage: React.FC = () => {
     const [posterUrl, setPosterUrl] = useState('');
     const [generoId, setGeneroId] = useState<string | number>('');
 
+    const { data: generos } = useGet<Genero[]>(
+        (authToken) => generosService.getAll(authToken),
+        [],
+        {
+            enabled: Boolean(token),
+            initialData: [],
+            demoData: DEMO_GENEROS,
+        }
+    );
+
     useEffect(() => {
-        const loadData = async () => {
-            if (!token) return;
-            setLoading(true);
-            setError('');
+        if (generos.length > 0) {
+            setGeneroId((prev) => prev || generos[0].id);
+        }
+    }, [generos]);
 
-            if (isDemo) {
-                setGeneros(DEMO_GENEROS);
-                setPeliculas(DEMO_PELICULAS);
-                setGeneroId(DEMO_GENEROS[0].id);
-                setLoading(false);
-                return;
-            }
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setTerminoBusqueda(busquedaInput);
+        }, DEBOUNCE_MS);
 
-            try {
-                const [pelisData, generosData] = await Promise.all([
-                    peliculasService.getAll(token),
-                    generosService.getAll(token),
-                ]);
-                setPeliculas(pelisData);
-                setGeneros(generosData);
-                if (generosData.length > 0) {
-                    setGeneroId(generosData[0].id);
-                }
-            } catch (err) {
-                setError(err instanceof Error ? err.message : 'Error al cargar tus películas');
-            } finally {
-                setLoading(false);
-            }
-        };
+        return () => window.clearTimeout(timer);
+    }, [busquedaInput]);
 
-        loadData();
-    }, [token, isDemo]);
+    const buscarLimpio = terminoBusqueda.trim();
+    const sinFiltrosActivos = !buscarLimpio && filtroGenero === 'todos';
+
+    const {
+        data: peliculas,
+        setData: setPeliculas,
+        loading,
+        error: loadError,
+    } = useGet<Pelicula[]>(
+        (authToken, signal) =>
+            peliculasService.getAll(
+                authToken,
+                { buscar: buscarLimpio || undefined, generoId: filtroGenero },
+                signal
+            ),
+        [buscarLimpio, filtroGenero],
+        {
+            enabled: Boolean(token),
+            initialData: [],
+            demoData: filtrarPeliculasDemo(DEMO_PELICULAS, terminoBusqueda, filtroGenero),
+        }
+    );
+
+    useEffect(() => {
+        if (isDemo) {
+            setTotalPeliculas(DEMO_PELICULAS.length);
+            return;
+        }
+        if (sinFiltrosActivos && !loading) {
+            setTotalPeliculas(peliculas.length);
+        }
+    }, [isDemo, sinFiltrosActivos, loading, peliculas.length]);
+
+    const saveMutation = usePrivateMutation<PeliculaInput, Pelicula>();
+    const deleteMutation = usePrivateMutation<string | number, void>();
 
     const resetForm = () => {
         setEditingId(null);
@@ -385,6 +480,7 @@ export const PeliculasPage: React.FC = () => {
         setFechaVista(new Date().toISOString().split('T')[0]);
         setPosterUrl('');
         if (generos.length > 0) setGeneroId(generos[0].id);
+        setAvisoPoster('');
         setShowForm(false);
     };
 
@@ -398,17 +494,16 @@ export const PeliculasPage: React.FC = () => {
         setFechaVista(peli.fechaVista);
         setPosterUrl(peli.posterUrl || '');
         setGeneroId(peli.generoId);
+        setAvisoPoster('');
         setShowForm(true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    const [buscandoPoster, setBuscandoPoster] = useState(false);
-
     const handleAutocompletar = async () => {
         if (!titulo.trim()) return;
         setBuscandoPoster(true);
+        setAvisoPoster('');
         try {
-            // 1. Buscamos los 3 primeros resultados en Wikipedia en español con su enlace al artículo en inglés
             const esUrl = `https://es.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
                 titulo.trim() + ' película'
             )}&gsrlimit=3&prop=langlinks|pageimages&lllang=en&piprop=thumbnail&pithumbsize=500&pilicense=any&format=json&origin=*`;
@@ -423,11 +518,9 @@ export const PeliculasPage: React.FC = () => {
                 }[]).sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
                 : [];
 
-            // Buscamos el primer resultado que tenga artículo en inglés
             const pageConIngles = pagesEs.find((p) => p.langlinks && p.langlinks.length > 0);
             const tituloIngles = pageConIngles?.langlinks?.[0]?.['*'];
 
-            // 2. Pedimos el póster oficial en inglés con pilicense=any (incluye carátulas oficiales)
             if (tituloIngles) {
                 const enUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(
                     tituloIngles
@@ -446,15 +539,14 @@ export const PeliculasPage: React.FC = () => {
                 }
             }
 
-            // 3. Respaldo en español si no hubo suerte en inglés
             const pageConImgEs = pagesEs.find((p) => p.thumbnail?.source);
             if (pageConImgEs?.thumbnail?.source) {
                 setPosterUrl(pageConImgEs.thumbnail.source);
             } else {
-                alert('No se encontró póster automático para ese título, puedes pegar una URL manualmente.');
+                setAvisoPoster('No se encontró póster automático para ese título; puedes pegar una URL manualmente.');
             }
         } catch {
-            alert('Error de red al buscar la imagen.');
+            setAvisoPoster('Error de red al buscar la imagen.');
         } finally {
             setBuscandoPoster(false);
         }
@@ -462,8 +554,7 @@ export const PeliculasPage: React.FC = () => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!token || !titulo.trim()) return;
-        setError('');
+        if (!titulo.trim() || saveMutation.loading) return;
 
         const payload: PeliculaInput = {
             titulo: titulo.trim(),
@@ -476,47 +567,50 @@ export const PeliculasPage: React.FC = () => {
             generoId: isNaN(Number(generoId)) ? generoId : Number(generoId),
         };
 
-        if (isDemo) {
-            if (editingId !== null) {
-                setPeliculas((prev) =>
-                    prev.map((p) => (p.id === editingId ? { ...p, ...payload } : p))
-                );
-            } else {
-                const nueva: Pelicula = { id: Date.now(), ...payload };
-                setPeliculas((prev) => [nueva, ...prev]);
+        if (editingId !== null) {
+            const currentId = editingId;
+            const updated = await saveMutation.mutate(
+                (authToken, data) => peliculasService.update(currentId, data, authToken),
+                payload,
+                (data) => {
+                    const existing = peliculas.find((p) => p.id === currentId);
+                    return { id: currentId, ...existing, ...data };
+                }
+            );
+
+            if (updated) {
+                setPeliculas((prev) => prev.map((p) => (p.id === currentId ? updated : p)));
+                resetForm();
             }
-            resetForm();
             return;
         }
 
-        try {
-            if (editingId !== null) {
-                const updated = await peliculasService.update(editingId, payload, token);
-                setPeliculas((prev) => prev.map((p) => (p.id === editingId ? updated : p)));
-            } else {
-                const created = await peliculasService.create(payload, token);
-                setPeliculas((prev) => [created, ...prev]);
-            }
+        const created = await saveMutation.mutate(
+            (authToken, data) => peliculasService.create(data, authToken),
+            payload,
+            (data) => ({ id: Date.now(), ...data })
+        );
+
+        if (created) {
+            setPeliculas((prev) => [created, ...prev]);
+            setTotalPeliculas((prev) => prev + 1);
             resetForm();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : 'No se pudo guardar la película');
         }
     };
 
     const handleDelete = async (id: string | number) => {
-        if (!token) return;
+        if (deleteMutation.loading) return;
         if (!window.confirm('¿Eliminar esta película de tu diario?')) return;
 
-        if (isDemo) {
-            setPeliculas((prev) => prev.filter((p) => p.id !== id));
-            return;
-        }
+        const deleted = await deleteMutation.mutate(
+            (authToken, targetId) => peliculasService.delete(targetId, authToken),
+            id,
+            () => undefined
+        );
 
-        try {
-            await peliculasService.delete(id, token);
+        if (deleted !== undefined) {
             setPeliculas((prev) => prev.filter((p) => p.id !== id));
-        } catch (err) {
-            setError(err instanceof Error ? err.message : 'Error al eliminar la película');
+            setTotalPeliculas((prev) => Math.max(0, prev - 1));
         }
     };
 
@@ -526,16 +620,27 @@ export const PeliculasPage: React.FC = () => {
         return found ? found.nombre : 'Sin género';
     };
 
-    const peliculasFiltradas =
-        filtroGenero === 'todos'
-            ? peliculas
-            : peliculas.filter((p) => String(p.generoId) === filtroGenero);
+    const hayFiltroActivo =
+        busquedaInput.trim().length > 0 ||
+        terminoBusqueda.trim().length > 0 ||
+        filtroGenero !== 'todos';
+
+    const errorMessage = loadError || saveMutation.error || deleteMutation.error;
+    const isBusy = saveMutation.loading || deleteMutation.loading;
 
     return (
         <div>
             <TopBar>
-                <Title>🎞️ Mis Películas ({peliculasFiltradas.length})</Title>
+                <Title>Mis Películas</Title>
                 <Controls>
+                    <SearchInput
+                        type="search"
+                        value={busquedaInput}
+                        onChange={(e) => setBusquedaInput(e.target.value)}
+                        placeholder="Buscar por título o director..."
+                        aria-label="Buscar películas"
+                    />
+
                     <Select
                         value={filtroGenero}
                         onChange={(e) => setFiltroGenero(e.target.value)}
@@ -556,21 +661,35 @@ export const PeliculasPage: React.FC = () => {
                             else setShowForm(true);
                         }}
                     >
-                        {showForm ? '✕ Cerrar formulario' : '+ Registrar película'}
+                        {showForm ? 'Cerrar formulario' : '+ Registrar película'}
                     </PrimaryButton>
                 </Controls>
             </TopBar>
 
-            {error && (
-                <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', padding: '12px', borderRadius: '6px', marginBottom: '16px' }}>
-                    {error}
-                </div>
-            )}
+            <SummaryBar>
+                <span>
+                    Mostrando {peliculas.length} de {Math.max(totalPeliculas, peliculas.length)} películas
+                </span>
+                {hayFiltroActivo && (
+                    <SecondaryButton
+                        type="button"
+                        onClick={() => {
+                            setBusquedaInput('');
+                            setTerminoBusqueda('');
+                            setFiltroGenero('todos');
+                        }}
+                    >
+                        Limpiar filtros
+                    </SecondaryButton>
+                )}
+            </SummaryBar>
+
+            {errorMessage && <ErrorBanner>{errorMessage}</ErrorBanner>}
 
             {showForm && (
                 <FormCard>
                     <h3 style={{ marginBottom: '16px', fontSize: '1.15rem' }}>
-                        {editingId !== null ? '✏️ Editar entrada del diario' : '🎬 Registrar película vista'}
+                        {editingId !== null ? 'Editar entrada del diario' : 'Registrar película vista'}
                     </h3>
                     <FormGrid onSubmit={handleSubmit}>
                         <div>
@@ -587,12 +706,15 @@ export const PeliculasPage: React.FC = () => {
                                     type="button"
                                     onClick={handleAutocompletar}
                                     disabled={buscandoPoster || !titulo.trim()}
-                                    title="Rellenar póster, director y año automáticamente"
+                                    title="Rellenar póster automáticamente"
                                     style={{ whiteSpace: 'nowrap' }}
                                 >
-                                    {buscandoPoster ? '⏳...' : '🔍 Auto'}
+                                    {buscandoPoster ? 'Buscando...' : 'Auto'}
                                 </SecondaryButton>
                             </div>
+                            {avisoPoster && (
+                                <MetaText style={{ marginTop: '6px' }}>{avisoPoster}</MetaText>
+                            )}
                         </div>
 
                         <div>
@@ -621,7 +743,7 @@ export const PeliculasPage: React.FC = () => {
                         <div>
                             <Label>Género</Label>
                             <Select
-                                style={{ width: '100%', padding: '10px 12px', backgroundColor: '#14181c' }}
+                                style={{ width: '100%', padding: '10px 12px' }}
                                 value={generoId}
                                 onChange={(e) => setGeneroId(e.target.value)}
                                 required
@@ -681,11 +803,15 @@ export const PeliculasPage: React.FC = () => {
                         </FullWidth>
 
                         <FullWidth style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                            <SecondaryButton type="button" onClick={resetForm}>
+                            <SecondaryButton type="button" onClick={resetForm} disabled={saveMutation.loading}>
                                 Cancelar
                             </SecondaryButton>
-                            <PrimaryButton type="submit">
-                                {editingId !== null ? 'Guardar cambios' : 'Guardar en mi diario'}
+                            <PrimaryButton type="submit" disabled={saveMutation.loading}>
+                                {saveMutation.loading
+                                    ? 'Guardando...'
+                                    : editingId !== null
+                                        ? 'Guardar cambios'
+                                        : 'Guardar en mi diario'}
                             </PrimaryButton>
                         </FullWidth>
                     </FormGrid>
@@ -693,14 +819,18 @@ export const PeliculasPage: React.FC = () => {
             )}
 
             {loading ? (
-                <p style={{ color: '#9ab' }}>Cargando tu diario de películas...</p>
-            ) : peliculasFiltradas.length === 0 ? (
+                <p>Cargando tu diario de películas...</p>
+            ) : peliculas.length === 0 ? (
                 <FormCard>
-                    <p style={{ color: '#9ab' }}>No hay películas en esta vista. ¡Pulsa "+ Registrar película" para añadir la primera!</p>
+                    <p>
+                        {hayFiltroActivo
+                            ? 'No hay películas que coincidan con la búsqueda o el filtro seleccionado.'
+                            : 'Todavía no tienes películas registradas. Pulsa "+ Registrar película" para añadir la primera.'}
+                    </p>
                 </FormCard>
             ) : (
                 <MoviesGrid>
-                    {peliculasFiltradas.map((peli) => (
+                    {peliculas.map((peli) => (
                         <MovieCard key={peli.id}>
                             <CardTop>
                                 <Poster url={peli.posterUrl}>
@@ -714,7 +844,7 @@ export const PeliculasPage: React.FC = () => {
                                     <GenreBadge>{getGeneroNombre(peli)}</GenreBadge>
                                     <StarsDisplay>
                                         {'★'.repeat(peli.puntuacion)}
-                                        <span style={{ color: '#2c3440' }}>{'★'.repeat(5 - peli.puntuacion)}</span>
+                                        <span style={{ opacity: 0.35 }}>{'★'.repeat(5 - peli.puntuacion)}</span>
                                     </StarsDisplay>
                                 </MovieInfo>
                             </CardTop>
@@ -724,11 +854,20 @@ export const PeliculasPage: React.FC = () => {
                             <CardFooter>
                                 <DateTag>Vista el {peli.fechaVista}</DateTag>
                                 <div style={{ display: 'flex', gap: '6px' }}>
-                                    <SmallButton type="button" onClick={() => handleEdit(peli)}>
+                                    <SmallButton
+                                        type="button"
+                                        onClick={() => handleEdit(peli)}
+                                        disabled={isBusy}
+                                    >
                                         Editar
                                     </SmallButton>
-                                    <SmallButton type="button" variant="danger" onClick={() => handleDelete(peli.id)}>
-                                        Borrar
+                                    <SmallButton
+                                        type="button"
+                                        variant="danger"
+                                        onClick={() => handleDelete(peli.id)}
+                                        disabled={isBusy}
+                                    >
+                                        {deleteMutation.loading ? 'Borrando...' : 'Borrar'}
                                     </SmallButton>
                                 </div>
                             </CardFooter>
